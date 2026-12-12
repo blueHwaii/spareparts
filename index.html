@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>예비품 안전재고 알림기 및 입출고 현황</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -80,6 +81,12 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- 등급 기준 뷰어 버튼 -->
+        <button onclick="openGradeGuideModal()" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-1 transition" title="예비품 등급 기준 확인">
+          <span>📋</span>
+          <span class="hidden sm:inline">등급기준</span>
+        </button>
+
         <!-- 안전재고 미달 알림 배지 -->
         <button onclick="switchTab('alerts')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition flex items-center gap-1 text-xs font-semibold" title="부족 품목 보기">
           <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -188,7 +195,10 @@
 
         <!-- 등급별(A/B/C) 재고 건전성 -->
         <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
-          <h2 class="text-sm sm:text-base font-bold text-slate-800 mb-3">등급별(A/B/C) 재고 건전성</h2>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-800">등급별(A/B/C) 재고 건전성</h2>
+            <button onclick="openGradeGuideModal()" class="text-xs font-semibold text-blue-600 hover:underline">📋 등급 기준</button>
+          </div>
           <div id="dashGradeTable" class="space-y-2.5"></div>
         </div>
       </div>
@@ -273,6 +283,22 @@
     <section id="tab-inventory" class="tab-section hidden space-y-3.5">
       <!-- 검색 및 필터 바 -->
       <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+        <!-- 상단 빠른 도구 바 (일괄 업로드 / 샘플 양식 / 등급 기준) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="openBulkUploadModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1 shadow-xs transition">
+              <span>📤 일괄 업로드</span>
+            </button>
+            <button onclick="downloadSampleXLSX()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow-xs transition">
+              <span>📥 샘플 양식 (.xlsx)</span>
+            </button>
+            <button onclick="openGradeGuideModal()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 transition">
+              <span>📋 등급 기준</span>
+            </button>
+          </div>
+          <span class="text-[11px] text-slate-400 hidden sm:inline">엑셀(.xlsx/.xls) · CSV 일괄 등록 지원</span>
+        </div>
+
         <div class="flex gap-2">
           <div class="relative flex-1">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -609,12 +635,16 @@
   <!-- ========================================================= -->
   <div id="gradeModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full sm:max-w-xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
-      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
-        <div>
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0 gap-2">
+        <div class="min-w-0">
           <h3 class="text-base font-bold">📋 예비품 중요도 등급 체크시트</h3>
-          <p id="gradeModalSubtitle" class="text-xs text-slate-300 mt-0.5">5개 항목 선택 시 A/B/C 등급 자동 산정</p>
+          <p id="gradeModalSubtitle" class="text-xs text-slate-300 mt-0.5 truncate">항목 선택 시 A/B/C 등급 자동 산정</p>
         </div>
-        <button onclick="closeGradeModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">✕</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openGradeGuideModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">기준 보기</button>
+          <button type="button" onclick="openChecklistEditorModal()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white transition">✏️ 수정</button>
+          <button onclick="closeGradeModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">✕</button>
+        </div>
       </div>
       <div id="gradeResultBanner" class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0"></div>
       <div id="gradeQuestionsContainer" class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1"></div>
@@ -670,6 +700,15 @@
           </div>
         </div>
 
+        <!-- 일괄 업로드 및 체크리스트 설정 -->
+        <div class="space-y-2.5 pb-4 border-b border-slate-200">
+          <h4 class="text-sm font-bold text-slate-800">일괄 업로드 · 등급 체크리스트 관리</h4>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="closeSettingsModal(); openBulkUploadModal();" class="py-2.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition">📤 예비품 일괄 업로드</button>
+            <button onclick="closeSettingsModal(); openChecklistEditorModal();" class="py-2.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition">✏️ 체크리스트 수정</button>
+          </div>
+        </div>
+
         <!-- 데이터 백업 / 복원 / 초기화 -->
         <div class="space-y-2.5">
           <h4 class="text-sm font-bold text-slate-800">데이터 백업 · 복원 · 엑셀</h4>
@@ -717,6 +756,144 @@
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- MODAL 7: 예비품 리스트 일괄 업로드 모달                    -->
+  <!-- ========================================================= -->
+  <div id="bulkUploadModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-3xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold">📤 예비품 리스트 일괄 업로드</h3>
+          <p class="text-xs text-slate-300 mt-0.5">엑셀(.xlsx, .xls) 또는 CSV(.csv) 파일로 다수의 예비품을 한 번에 등록/업데이트합니다.</p>
+        </div>
+        <button onclick="closeBulkUploadModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+        <!-- 샘플 양식 다운로드 영역 -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-emerald-900">1단계: 먼저 샘플 양식을 내려받아 작성해 주세요</p>
+            <p class="text-[11px] text-emerald-700 mt-0.5">엑셀 양식에는 작성 가이드 시트와 자동차 부품 예비품 예시 5건이 포함되어 있습니다.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="downloadSampleXLSX()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">📥 엑셀 양식 (.xlsx)</button>
+            <button type="button" onclick="downloadSampleCSV()" class="px-3 py-2 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold transition">📥 CSV 양식 (.csv)</button>
+          </div>
+        </div>
+
+        <!-- 파일 선택 영역 -->
+        <div class="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-5 text-center bg-slate-50 transition">
+          <label class="cursor-pointer block space-y-2">
+            <div class="text-3xl">📄</div>
+            <p class="text-sm font-bold text-slate-700">여기를 클릭하여 엑셀(.xlsx/.xls) 또는 CSV 파일 선택</p>
+            <p id="bulkFileName" class="text-xs text-slate-500">지원 컬럼: 품목코드, 품명, 규격/모델, 카테고리, 현재고, 안전재고, 권장발주수량, 단위, 단가(원), 리드타임(일), 보관위치, 적용설비, 등급, 비고</p>
+            <input id="bulkFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleBulkFileSelect(event)" />
+          </label>
+        </div>
+
+        <!-- 중복 처리 옵션 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <p class="text-xs font-bold text-slate-700">중복 품목코드 처리 방식</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <label class="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-slate-200 cursor-pointer">
+              <input type="radio" name="bulkDupMode" value="merge" checked onchange="renderBulkPreview()" class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">기존 품목 업데이트(병합)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-slate-200 cursor-pointer">
+              <input type="radio" name="bulkDupMode" value="skip" onchange="renderBulkPreview()" class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">중복 건너뛰기</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-rose-200 cursor-pointer">
+              <input type="radio" name="bulkDupMode" value="replace" onchange="renderBulkPreview()" class="accent-rose-600" />
+              <span class="font-semibold text-rose-700">기존 목록 전체 덮어쓰기</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 파싱 결과 요약 & 미리보기 테이블 -->
+        <div id="bulkPreviewSection" class="hidden space-y-3">
+          <div id="bulkSummaryBadges" class="flex flex-wrap items-center gap-2"></div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-60">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="py-2 px-2.5">상태</th>
+                  <th class="py-2 px-2.5">품목코드</th>
+                  <th class="py-2 px-2.5">품명</th>
+                  <th class="py-2 px-2.5">규격/모델</th>
+                  <th class="py-2 px-2.5">카테고리</th>
+                  <th class="py-2 px-2.5 text-right">현재/안전</th>
+                  <th class="py-2 px-2.5">등급</th>
+                  <th class="py-2 px-2.5">보관위치</th>
+                </tr>
+              </thead>
+              <tbody id="bulkPreviewTbody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeBulkUploadModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">취소</button>
+        <button id="bulkConfirmBtn" type="button" onclick="executeBulkUpload()" disabled class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow transition">일괄 반영 실행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 8: 예비품 등급 기준 확인 뷰어 모달                    -->
+  <!-- ========================================================= -->
+  <div id="gradeGuideModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0 gap-2">
+        <div>
+          <h3 class="text-base font-bold">📋 예비품 중요도 등급 기준표</h3>
+          <p class="text-xs text-slate-300 mt-0.5">현재 적용 중인 등급 점수 구간, 특수 승격 규칙 및 체크리스트 항목입니다.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="closeGradeGuideModal(); openChecklistEditorModal();" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition">✏️ 체크리스트 수정</button>
+          <button onclick="closeGradeGuideModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">✕</button>
+        </div>
+      </div>
+      <div id="gradeGuideContent" class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button type="button" onclick="closeGradeGuideModal()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 9: 예비품 등급 체크리스트 & 기준 편집기 모달          -->
+  <!-- ========================================================= -->
+  <div id="checklistEditorModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-3xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0 gap-2">
+        <div>
+          <h3 class="text-base font-bold">✏️ 예비품 등급 체크리스트 · 기준 편집기</h3>
+          <p class="text-xs text-slate-300 mt-0.5">평가 항목 추가/수정/삭제, 순서 변경 및 A/B/C 점수 기준을 자유롭게 설정합니다.</p>
+        </div>
+        <button onclick="closeChecklistEditorModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">✕</button>
+      </div>
+
+      <div id="checklistEditorBody" class="p-4 sm:p-5 space-y-5 overflow-y-auto flex-1"></div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+        <div class="flex items-center gap-3 flex-wrap">
+          <button type="button" onclick="resetChecklistConfigToDefault()" class="px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition">기본값으로 초기화</button>
+          <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input id="recalcItemsCheckbox" type="checkbox" checked class="accent-blue-600 w-4 h-4" />
+            <span>저장 시 기존 등록 품목 등급 일괄 재계산</span>
+          </label>
+        </div>
+        <div class="flex gap-2 justify-end">
+          <button type="button" onclick="closeChecklistEditorModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold transition">취소</button>
+          <button type="button" onclick="saveChecklistConfig()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow transition">기준 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 컨테이너 -->
   <div id="toastContainer" class="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 space-y-2 pointer-events-none"></div>
 
@@ -728,7 +905,8 @@
       ITEMS: 'spareParts_items_v3',
       LOGS: 'spareParts_logs_v3',
       SETTINGS: 'spareParts_settings_v3',
-      LAYOUT_IMG: 'spareParts_layoutImg_v3'
+      LAYOUT_IMG: 'spareParts_layoutImg_v3',
+      GRADE_CONFIG: 'spareParts_gradeConfig_v3'
     };
 
     const CATEGORIES = ['전체', '센서', '실린더', '릴레이/전장', '벨트/베어링', '히터/온도', '체결/공구', '기타'];
@@ -794,52 +972,56 @@
 
         <rect x="665" y="350" width="290" height="165" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
         <text x="680" y="378" font-family="sans-serif" font-size="14" font-weight="bold" fill="#334155">사출 1~4호기 구역</text>
-        <text x="680" y="400" font-family="sans-serif" font-size="12" fill="#64748b">핫러너 / PLC 메인반 예비품</text>
+        <text x="680" y="400" font-family="sans-serif" font-size="12" fill="#64748b">핫러너 / 열전대 예비품함</text>
       </svg>
     `);
 
-    const GRADE_CRITERIA = [
-      {
-        key: 'lineStop', title: '1. 라인 정지 영향도',
-        options: [
-          { score: 3, label: '메인 라인 즉시 정지 / 대체 불가' },
-          { score: 2, label: '부분 정지 또는 우회 작업 가능' },
-          { score: 1, label: '생산 영향 미미 / 보조설비' }
-        ]
-      },
-      {
-        key: 'leadTime', title: '2. 조달 리드타임 (납기)',
-        options: [
-          { score: 3, label: '2주 이상 장기 · 해외 · 주문제작' },
-          { score: 2, label: '3일 ~ 2주 중기 조달' },
-          { score: 1, label: '당일 ~ 2일 내 즉시 구매 가능' }
-        ]
-      },
-      {
-        key: 'frequency', title: '3. 고장 · 교체 빈도',
-        options: [
-          { score: 3, label: '분기 1회 이상 잦음' },
-          { score: 2, label: '연 1 ~ 2회 보통' },
-          { score: 1, label: '연 1회 미만 드묾' }
-        ]
-      },
-      {
-        key: 'compatibility', title: '4. 대체품 · 호환품 유무',
-        options: [
-          { score: 3, label: '전용품 · 대체 불가' },
-          { score: 2, label: '조정 후 제한적 대체 가능' },
-          { score: 1, label: '시중 범용품 즉시 대체 가능' }
-        ]
-      },
-      {
-        key: 'qualitySafety', title: '5. 품질 · 안전 영향도',
-        options: [
-          { score: 3, label: '중대 안전사고 · 대량 불량 위험' },
-          { score: 2, label: '경미한 품질 산포 · 재작업 발생' },
-          { score: 1, label: '영향 미미' }
-        ]
-      }
-    ];
+    const DEFAULT_GRADE_CONFIG = {
+      thresholds: { aMin: 12, bMin: 8 },
+      autoPromote: { enabled: true, key1: 'lineStop', key2: 'leadTime' },
+      criteria: [
+        {
+          key: 'lineStop', title: '1. 라인 정지 영향도', desc: '고장 시 메인 생산라인 가동 중단 여부',
+          options: [
+            { score: 3, label: '메인 라인 즉시 정지 / 대체 불가' },
+            { score: 2, label: '부분 정지 또는 우회 작업 가능' },
+            { score: 1, label: '생산 영향 미미 / 보조설비' }
+          ]
+        },
+        {
+          key: 'leadTime', title: '2. 조달 리드타임 (납기)', desc: '발주 후 공장 입고까지 소요 기간',
+          options: [
+            { score: 3, label: '2주 이상 장기 · 해외 · 주문제작' },
+            { score: 2, label: '3일 ~ 2주 중기 조달' },
+            { score: 1, label: '당일 ~ 2일 내 즉시 구매 가능' }
+          ]
+        },
+        {
+          key: 'frequency', title: '3. 고장 · 교체 빈도', desc: '과거 이력 기준 연간 교체 발생 빈도',
+          options: [
+            { score: 3, label: '분기 1회 이상 잦음' },
+            { score: 2, label: '연 1 ~ 2회 보통' },
+            { score: 1, label: '연 1회 미만 드묾' }
+          ]
+        },
+        {
+          key: 'compatibility', title: '4. 대체품 · 호환품 유무', desc: '타사 범용품 또는 사내 호환품 대체 가능성',
+          options: [
+            { score: 3, label: '전용품 · 대체 불가' },
+            { score: 2, label: '조정 후 제한적 대체 가능' },
+            { score: 1, label: '시중 범용품 즉시 대체 가능' }
+          ]
+        },
+        {
+          key: 'qualitySafety', title: '5. 품질 · 안전 영향도', desc: '이상 발생 시 안전사고 또는 대량 불량 위험',
+          options: [
+            { score: 3, label: '중대 안전사고 · 대량 불량 위험' },
+            { score: 2, label: '경미한 품질 산포 · 재작업 발생' },
+            { score: 1, label: '영향 미미' }
+          ]
+        }
+      ]
+    };
 
     const GRADE_META = {
       A: { name: 'A등급', label: '핵심·필수보유', badgeClass: 'bg-rose-600 text-white hover:bg-rose-700', softClass: 'bg-rose-50 border-rose-200 text-rose-800', guide: '안전재고 상시 필수 보유, 최소 수량 도달 시 최우선 긴급 발주 대상' },
@@ -957,6 +1139,10 @@
     let logs = [];
     let settings = { webhookUrl: '', autoAlert: true, lastWorker: '' };
     let layoutImage = DEFAULT_LAYOUT_SVG;
+    let gradeConfig = JSON.parse(JSON.stringify(DEFAULT_GRADE_CONFIG));
+
+    let bulkParsedRows = [];
+    let editorDraftConfig = null;
 
     let currentTab = 'dashboard';
     let selectedCategory = '전체';
@@ -999,11 +1185,13 @@
         const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
         const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
         const savedLayout = localStorage.getItem(STORAGE_KEYS.LAYOUT_IMG);
+        const savedGradeCfg = localStorage.getItem(STORAGE_KEYS.GRADE_CONFIG);
 
         items = savedItems ? JSON.parse(savedItems) : JSON.parse(JSON.stringify(SAMPLE_ITEMS));
         logs = savedLogs ? JSON.parse(savedLogs) : createSampleLogs();
         if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
         layoutImage = savedLayout || DEFAULT_LAYOUT_SVG;
+        gradeConfig = savedGradeCfg ? JSON.parse(savedGradeCfg) : JSON.parse(JSON.stringify(DEFAULT_GRADE_CONFIG));
 
         if (!savedItems) persistData();
       } catch (e) {
@@ -1011,6 +1199,7 @@
         items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
         logs = createSampleLogs();
         layoutImage = DEFAULT_LAYOUT_SVG;
+        gradeConfig = JSON.parse(JSON.stringify(DEFAULT_GRADE_CONFIG));
       }
     }
 
@@ -1019,6 +1208,7 @@
         localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
         localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
         localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        localStorage.setItem(STORAGE_KEYS.GRADE_CONFIG, JSON.stringify(gradeConfig));
         if (layoutImage && layoutImage !== DEFAULT_LAYOUT_SVG) {
           localStorage.setItem(STORAGE_KEYS.LAYOUT_IMG, layoutImage);
         } else {
@@ -1032,15 +1222,39 @@
     // =========================================================================
     // 4. 등급 계산 & 공통 상태
     // =========================================================================
+    function getMaxPossibleScore() {
+      return gradeConfig.criteria.reduce((sum, c) => sum + Math.max(...c.options.map(o => Number(o.score) || 0), 0), 0);
+    }
+
+    function getMinPossibleScore() {
+      return gradeConfig.criteria.reduce((sum, c) => sum + Math.min(...c.options.map(o => Number(o.score) || 0), 0), 0);
+    }
+
     function evaluateGrade(checks) {
-      const c = checks || { lineStop: 1, leadTime: 1, frequency: 1, compatibility: 1, qualitySafety: 1 };
-      const score = (Number(c.lineStop) || 1) + (Number(c.leadTime) || 1) + (Number(c.frequency) || 1) +
-                    (Number(c.compatibility) || 1) + (Number(c.qualitySafety) || 1);
-      const isAutoPromoted = Number(c.lineStop) === 3 && Number(c.leadTime) === 3;
+      const c = checks || {};
+      let score = 0;
+      gradeConfig.criteria.forEach(crit => {
+        const minOpt = Math.min(...crit.options.map(o => Number(o.score) || 1));
+        score += Number(c[crit.key] !== undefined ? c[crit.key] : minOpt) || 0;
+      });
+
+      let isAutoPromoted = false;
+      if (gradeConfig.autoPromote && gradeConfig.autoPromote.enabled) {
+        const c1 = gradeConfig.criteria.find(x => x.key === gradeConfig.autoPromote.key1);
+        const c2 = gradeConfig.criteria.find(x => x.key === gradeConfig.autoPromote.key2);
+        if (c1 && c2) {
+          const max1 = Math.max(...c1.options.map(o => Number(o.score) || 0));
+          const max2 = Math.max(...c2.options.map(o => Number(o.score) || 0));
+          if (Number(c[c1.key]) >= max1 && Number(c[c2.key]) >= max2) isAutoPromoted = true;
+        }
+      }
+
+      const aMin = Number(gradeConfig.thresholds.aMin) || 12;
+      const bMin = Number(gradeConfig.thresholds.bMin) || 8;
       let grade = 'C';
-      if (score >= 12 || isAutoPromoted) grade = 'A';
-      else if (score >= 8) grade = 'B';
-      return { grade, score, promoted: isAutoPromoted && score < 12 };
+      if (score >= aMin || isAutoPromoted) grade = 'A';
+      else if (score >= bMin) grade = 'B';
+      return { grade, score, promoted: isAutoPromoted && score < aMin };
     }
 
     function getItemStatus(item) {
@@ -2087,26 +2301,30 @@
 
     function openGradeModal(target) {
       gradeModalTarget = target;
-      let checks = { lineStop: 2, leadTime: 2, frequency: 2, compatibility: 2, qualitySafety: 2 };
-      let subtitle = '5개 항목 선택 시 A/B/C 등급 자동 산정';
+      let checks = {};
+      gradeConfig.criteria.forEach(c => { checks[c.key] = c.options[Math.min(1, c.options.length - 1)]?.score || 1; });
+      let subtitle = `${gradeConfig.criteria.length}개 항목 선택 시 A/B/C 등급 자동 산정`;
       if (target === 'form') {
-        checks = { ...modalTempGradeChecks };
+        checks = { ...checks, ...modalTempGradeChecks };
       } else {
         const item = items.find(i => i.id === target);
         if (!item) return;
-        checks = item.gradeChecks ? { ...item.gradeChecks } : checks;
+        checks = item.gradeChecks ? { ...checks, ...item.gradeChecks } : checks;
         subtitle = `대상: ${item.name} (${item.spec})`;
       }
       document.getElementById('gradeModalSubtitle').textContent = subtitle;
-      document.getElementById('gradeQuestionsContainer').innerHTML = GRADE_CRITERIA.map(crit => `
+      document.getElementById('gradeQuestionsContainer').innerHTML = gradeConfig.criteria.map(crit => `
         <div class="space-y-2">
-          <p class="text-xs sm:text-sm font-bold text-slate-800">${crit.title}</p>
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-slate-800">${escapeHtml(crit.title)}</p>
+            ${crit.desc ? `<p class="text-[11px] text-slate-500">${escapeHtml(crit.desc)}</p>` : ''}
+          </div>
           <div class="grid grid-cols-1 gap-1.5">
             ${crit.options.map(opt => `
               <label class="cursor-pointer block">
-                <input type="radio" name="grade_${crit.key}" value="${opt.score}" ${Number(checks[crit.key]) === opt.score ? 'checked' : ''} onchange="updateGradePreviewBanner()" class="sr-only check-radio" />
+                <input type="radio" name="grade_${crit.key}" value="${opt.score}" ${Number(checks[crit.key]) === Number(opt.score) ? 'checked' : ''} onchange="updateGradePreviewBanner()" class="sr-only check-radio" />
                 <div class="check-card flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition">
-                  <span class="text-xs sm:text-sm text-slate-700 font-medium">${opt.label}</span>
+                  <span class="text-xs sm:text-sm text-slate-700 font-medium">${escapeHtml(opt.label)}</span>
                   <span class="check-score-badge px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-bold shrink-0">${opt.score}점</span>
                 </div>
               </label>`).join('')}
@@ -2121,9 +2339,9 @@
 
     function readGradeModalChecks() {
       const checks = {};
-      GRADE_CRITERIA.forEach(c => {
+      gradeConfig.criteria.forEach(c => {
         const sel = document.querySelector(`input[name="grade_${c.key}"]:checked`);
-        checks[c.key] = sel ? Number(sel.value) : 1;
+        checks[c.key] = sel ? Number(sel.value) : (c.options[c.options.length - 1]?.score || 1);
       });
       return checks;
     }
@@ -2131,11 +2349,12 @@
     function updateGradePreviewBanner() {
       const res = evaluateGrade(readGradeModalChecks());
       const meta = GRADE_META[res.grade];
+      const maxScore = getMaxPossibleScore();
       document.getElementById('gradeResultBanner').innerHTML = `
         <div class="flex items-center gap-2 flex-wrap">
           <span class="px-2.5 py-1 rounded-lg text-sm font-extrabold ${meta.badgeClass}">${meta.name} (${meta.label})</span>
-          <span class="text-sm font-extrabold text-slate-800">총 ${res.score}점 / 15점</span>
-          ${res.promoted ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">라인정지3+납기3 자동 A승격</span>' : ''}
+          <span class="text-sm font-extrabold text-slate-800">총 ${res.score}점 / ${maxScore}점</span>
+          ${res.promoted ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">특수 규칙 자동 A승격</span>' : ''}
         </div>
         <p class="text-xs mt-2 p-2 rounded-lg border ${meta.softClass}"><strong>관리 기준:</strong> ${meta.guide}</p>
       `;
@@ -2377,7 +2596,7 @@
     }
 
     function backupDataJSON() {
-      const payload = { version: 3, exportedAt: new Date().toISOString(), items, logs, settings, layoutImage: layoutImage === DEFAULT_LAYOUT_SVG ? '' : layoutImage };
+      const payload = { version: 3, exportedAt: new Date().toISOString(), items, logs, settings, gradeConfig, layoutImage: layoutImage === DEFAULT_LAYOUT_SVG ? '' : layoutImage };
       const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       const a = document.createElement('a'); a.href = url; a.download = `예비품_백업_${getTodayFileDate()}.json`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
@@ -2395,6 +2614,7 @@
           items = data.items;
           logs = Array.isArray(data.logs) ? data.logs : [];
           if (data.settings) settings = { ...settings, ...data.settings };
+          if (data.gradeConfig && Array.isArray(data.gradeConfig.criteria)) gradeConfig = data.gradeConfig;
           layoutImage = data.layoutImage || DEFAULT_LAYOUT_SVG;
           persistData(); applySettingsToUI(); renderAll();
           showToast('백업 데이터가 복원되었습니다.', 'success');
@@ -2409,6 +2629,7 @@
         items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
         logs = createSampleLogs();
         layoutImage = DEFAULT_LAYOUT_SVG;
+        gradeConfig = JSON.parse(JSON.stringify(DEFAULT_GRADE_CONFIG));
         orderQuantities = {};
         selectedPinItemId = null; focusedPinItemId = null;
         persistData(); closeSettingsModal(); renderAll();
@@ -2417,7 +2638,482 @@
     }
 
     // =========================================================================
-    // 14. 유틸리티
+    // 14. 예비품 리스트 일괄 업로드 & 샘플 양식 다운로드 (SheetJS)
+    // =========================================================================
+    function openBulkUploadModal() {
+      bulkParsedRows = [];
+      document.getElementById('bulkFileInput').value = '';
+      document.getElementById('bulkFileName').textContent = '지원 컬럼: 품목코드, 품명, 규격/모델, 카테고리, 현재고, 안전재고, 권장발주수량, 단위, 단가(원), 리드타임(일), 보관위치, 적용설비, 등급, 비고';
+      document.getElementById('bulkPreviewSection').classList.add('hidden');
+      document.getElementById('bulkConfirmBtn').disabled = true;
+      document.getElementById('bulkUploadModal').classList.remove('hidden');
+    }
+
+    function closeBulkUploadModal() {
+      document.getElementById('bulkUploadModal').classList.add('hidden');
+    }
+
+    function getSampleRowsData() {
+      return [
+        ['SP-101', '근접센서 (고내열)', 'E2E-X5ME1', '센서', 4, 6, 6, 'EA', 45000, 5, 'A-1-05', '사출 1호기 취출로봇', 'A', '고온구간 전용'],
+        ['SP-102', '공압 솔레노이드 밸브', 'SY5120-5LZD-01', '실린더', 8, 4, 4, 'EA', 68000, 7, 'B-1-06', 'FEM 조립 2호기', 'B', '5포트 싱글'],
+        ['SP-103', '깊은홈 볼 베어링', '6205-2RS (NSK)', '벨트/베어링', 12, 6, 10, 'EA', 12500, 2, 'B-2-01', '컨베이어 구동축', 'C', '범용 규격'],
+        ['SP-104', '서보 엔코더 케이블', 'MR-J3ENCBL5M-A1-H', '릴레이/전장', 1, 3, 3, 'EA', 135000, 14, 'A-3-04', '로봇 체결 셀 #1', 'A', '고굴곡 케이블'],
+        ['SP-105', '밴드 히터 (노즐용)', '220V 350W Ø45×50', '히터/온도', 3, 4, 4, 'EA', 28000, 3, 'C-1-04', '사출 3호기 노즐', 'B', '정기 점검 대상']
+      ];
+    }
+
+    function downloadSampleXLSX() {
+      if (typeof XLSX === 'undefined') {
+        showToast('엑셀 라이브러리를 불러오지 못했습니다. CSV 양식을 이용해 주세요.', 'error');
+        return;
+      }
+      const headers = ['품목코드', '품명', '규격/모델', '카테고리', '현재고', '안전재고', '권장발주수량', '단위', '단가(원)', '리드타임(일)', '보관위치', '적용설비', '등급', '비고'];
+      const ws1 = XLSX.utils.aoa_to_sheet([headers, ...getSampleRowsData()]);
+      ws1['!cols'] = [12, 22, 20, 14, 9, 9, 12, 7, 11, 11, 12, 18, 8, 20].map(w => ({ wch: w }));
+
+      const aMin = gradeConfig.thresholds.aMin;
+      const bMin = gradeConfig.thresholds.bMin;
+      const maxS = getMaxPossibleScore();
+      const guideRows = [
+        ['[예비품 일괄 업로드 작성 가이드]', ''],
+        ['컬럼명', '작성 안내 및 규칙'],
+        ['품목코드 (필수)', '고유 품번 (예: SP-101). 기존 코드와 같으면 중복 처리 옵션에 따라 업데이트/건너뛰기 됩니다.'],
+        ['품명 (필수)', '예비품 이름 (예: 오므론 광전센서)'],
+        ['규격/모델', '모델명 또는 상세 규격'],
+        ['카테고리', '센서 / 실린더 / 릴레이/전장 / 벨트/베어링 / 히터/온도 / 체결/공구 / 기타'],
+        ['현재고 / 안전재고', '0 이상의 숫자만 입력 (미입력 시 0)'],
+        ['권장발주수량', '미입력 시 안전재고×2 - 현재고로 자동 산정'],
+        ['단위 / 단가 / 리드타임', 'EA, SET, BOX, M 등 / 숫자(원) / 숫자(일)'],
+        ['보관위치 / 적용설비', '창고 랙 위치명 및 사용 설비명'],
+        ['등급 (A/B/C)', `A, B, C 중 입력 (미입력 시 기본 C등급). 현재 기준: A(${aMin}~${maxS}점), B(${bMin}~${aMin - 1}점), C(${bMin - 1}점 이하)`]
+      ];
+      const ws2 = XLSX.utils.aoa_to_sheet(guideRows);
+      ws2['!cols'] = [{ wch: 24 }, { wch: 78 }];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws1, '예비품_업로드양식');
+      XLSX.utils.book_append_sheet(wb, ws2, '작성가이드');
+      XLSX.writeFile(wb, `예비품_일괄업로드_샘플양식_${getTodayFileDate()}.xlsx`);
+      showToast('엑셀 샘플 양식(.xlsx)이 다운로드되었습니다.', 'success');
+    }
+
+    function downloadSampleCSV() {
+      const headers = ['품목코드', '품명', '규격/모델', '카테고리', '현재고', '안전재고', '권장발주수량', '단위', '단가(원)', '리드타임(일)', '보관위치', '적용설비', '등급', '비고'];
+      downloadCSV(`예비품_일괄업로드_샘플양식_${getTodayFileDate()}.csv`, headers, getSampleRowsData());
+    }
+
+    function mapCategoryName(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '기타';
+      if (CATEGORIES.includes(s)) return s;
+      if (s.includes('센서')) return '센서';
+      if (s.includes('실린더') || s.includes('공압') || s.includes('밸브')) return '실린더';
+      if (s.includes('전장') || s.includes('PLC') || s.includes('릴레이') || s.includes('서보')) return '릴레이/전장';
+      if (s.includes('베어링') || s.includes('벨트')) return '벨트/베어링';
+      if (s.includes('히터') || s.includes('열전대') || s.includes('온도')) return '히터/온도';
+      if (s.includes('체결') || s.includes('공구') || s.includes('소켓')) return '체결/공구';
+      return '기타';
+    }
+
+    function handleBulkFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      document.getElementById('bulkFileName').textContent = `선택된 파일: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          let wb;
+          if (file.name.toLowerCase().endsWith('.csv')) {
+            const bytes = new Uint8Array(e.target.result);
+            let text;
+            try {
+              text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            } catch {
+              text = new TextDecoder('euc-kr').decode(bytes);
+            }
+            wb = XLSX.read(text, { type: 'string' });
+          } else {
+            wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          }
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+          if (json.length === 0) {
+            showToast('파일에 데이터가 없습니다.', 'error');
+            return;
+          }
+
+          const pick = (row, keys) => {
+            for (const k of keys) {
+              if (row[k] !== undefined && String(row[k]).trim() !== '') return String(row[k]).trim();
+            }
+            return '';
+          };
+
+          bulkParsedRows = json.map((row, idx) => {
+            const code = pick(row, ['품목코드', '품번', 'code', 'CODE']);
+            const name = pick(row, ['품명', '부품명', 'name', 'NAME']);
+            const spec = pick(row, ['규격/모델', '규격', '모델명', 'spec']) || '-';
+            const category = mapCategoryName(pick(row, ['카테고리', '분류', 'category']));
+            const currentStock = Math.max(0, parseInt(pick(row, ['현재고', '재고', 'currentStock']), 10) || 0);
+            const safetyStock = Math.max(0, parseInt(pick(row, ['안전재고', 'ROP', 'safetyStock']), 10) || 0);
+            const recOrderRaw = parseInt(pick(row, ['권장발주수량', '발주수량']), 10);
+            const unit = pick(row, ['단위', 'unit']) || 'EA';
+            const unitPrice = Math.max(0, parseInt(String(pick(row, ['단가(원)', '단가'])).replace(/,/g, ''), 10) || 0);
+            const leadTime = Math.max(0, parseInt(pick(row, ['리드타임(일)', '리드타임', '납기']), 10) || 3);
+            const location = pick(row, ['보관위치', '위치', 'location']);
+            const equipment = pick(row, ['적용설비', '설비', '라인', 'equipment']);
+            const rawGrade = pick(row, ['등급', 'grade']).toUpperCase().replace('등급', '');
+            const grade = ['A', 'B', 'C'].includes(rawGrade) ? rawGrade : 'C';
+            const note = pick(row, ['비고', '메모', 'note']);
+
+            const error = !code ? '품목코드 누락' : (!name ? '품명 누락' : '');
+            return {
+              rowNum: idx + 2, code, name, spec, category, currentStock, safetyStock,
+              recOrderQty: isNaN(recOrderRaw) ? null : Math.max(1, recOrderRaw),
+              unit, unitPrice, leadTime, location, equipment, grade, note, error
+            };
+          });
+
+          renderBulkPreview();
+        } catch (err) {
+          console.error(err);
+          showToast('파일을 파싱하는 중 오류가 발생했습니다. 양식을 확인해 주세요.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderBulkPreview() {
+      if (bulkParsedRows.length === 0) return;
+      const dupMode = document.querySelector('input[name="bulkDupMode"]:checked')?.value || 'merge';
+      const existingCodes = new Set(items.map(i => i.code.toLowerCase()));
+
+      let newCnt = 0, dupCnt = 0, errCnt = 0;
+      const rowsHtml = bulkParsedRows.map(r => {
+        const isDup = !r.error && dupMode !== 'replace' && existingCodes.has(r.code.toLowerCase());
+        if (r.error) errCnt++;
+        else if (isDup) dupCnt++;
+        else newCnt++;
+
+        let badge = '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">신규</span>';
+        if (r.error) badge = `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">오류(${r.error})</span>`;
+        else if (isDup) badge = dupMode === 'skip'
+          ? '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">건너뜀</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">업데이트</span>';
+
+        return `
+          <tr class="${r.error ? 'bg-rose-50/50' : ''}">
+            <td class="py-1.5 px-2.5 whitespace-nowrap">${badge}</td>
+            <td class="py-1.5 px-2.5 font-semibold">${escapeHtml(r.code || '-')}</td>
+            <td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(r.name || '-')}</td>
+            <td class="py-1.5 px-2.5 text-slate-500">${escapeHtml(r.spec)}</td>
+            <td class="py-1.5 px-2.5">${escapeHtml(r.category)}</td>
+            <td class="py-1.5 px-2.5 text-right font-semibold">${r.currentStock} / ${r.safetyStock}</td>
+            <td class="py-1.5 px-2.5 font-bold">${r.grade}등급</td>
+            <td class="py-1.5 px-2.5 text-slate-500">${escapeHtml(r.location || '-')}</td>
+          </tr>`;
+      }).join('');
+
+      document.getElementById('bulkSummaryBadges').innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">총 ${bulkParsedRows.length}행</span>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">신규 ${newCnt}건</span>
+        <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold">중복 ${dupCnt}건</span>
+        <span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold">오류(제외) ${errCnt}건</span>
+      `;
+      document.getElementById('bulkPreviewTbody').innerHTML = rowsHtml;
+      document.getElementById('bulkPreviewSection').classList.remove('hidden');
+      document.getElementById('bulkConfirmBtn').disabled = (newCnt + (dupMode === 'merge' ? dupCnt : 0)) === 0;
+    }
+
+    function executeBulkUpload() {
+      const dupMode = document.querySelector('input[name="bulkDupMode"]:checked')?.value || 'merge';
+      const validRows = bulkParsedRows.filter(r => !r.error);
+      if (validRows.length === 0) return;
+
+      const doApply = () => {
+        let added = 0, updated = 0, skipped = 0;
+        if (dupMode === 'replace') items = [];
+
+        validRows.forEach((r, idx) => {
+          const existingIdx = items.findIndex(i => i.code.toLowerCase() === r.code.toLowerCase());
+          const defaultScore = r.grade === 'A' ? gradeConfig.thresholds.aMin : (r.grade === 'B' ? gradeConfig.thresholds.bMin : getMinPossibleScore());
+          if (existingIdx !== -1) {
+            if (dupMode === 'skip') { skipped++; return; }
+            items[existingIdx] = {
+              ...items[existingIdx],
+              name: r.name, spec: r.spec, category: r.category,
+              currentStock: r.currentStock, safetyStock: r.safetyStock, unit: r.unit,
+              unitPrice: r.unitPrice, leadTime: r.leadTime, location: r.location,
+              equipment: r.equipment, grade: r.grade, note: r.note
+            };
+            if (r.recOrderQty) orderQuantities[items[existingIdx].id] = r.recOrderQty;
+            updated++;
+          } else {
+            const newId = 'item_bulk_' + Date.now() + '_' + idx;
+            items.unshift({
+              id: newId, code: r.code, name: r.name, spec: r.spec, category: r.category,
+              equipment: r.equipment, location: r.location, currentStock: r.currentStock,
+              safetyStock: r.safetyStock, unit: r.unit, unitPrice: r.unitPrice,
+              leadTime: r.leadTime, supplier: '', photo: '', x: null, y: null,
+              gradeChecks: null, gradeScore: defaultScore, grade: r.grade, gradePromoted: false, note: r.note
+            });
+            if (r.recOrderQty) orderQuantities[newId] = r.recOrderQty;
+            added++;
+          }
+        });
+
+        persistData();
+        closeBulkUploadModal();
+        renderAll();
+        showToast(`일괄 반영 완료 (신규 ${added}건, 업데이트 ${updated}건, 건너뜀 ${skipped}건)`, 'success');
+      };
+
+      if (dupMode === 'replace') {
+        openConfirmModal('기존 목록 전체 덮어쓰기', `기존 예비품 ${items.length}건을 모두 지우고 업로드한 ${validRows.length}건으로 대체하시겠습니까?`, doApply);
+      } else {
+        doApply();
+      }
+    }
+
+    // =========================================================================
+    // 15. 예비품 등급 기준 확인 뷰어 모달
+    // =========================================================================
+    function openGradeGuideModal() {
+      renderGradeGuideModal();
+      document.getElementById('gradeGuideModal').classList.remove('hidden');
+    }
+
+    function closeGradeGuideModal() {
+      document.getElementById('gradeGuideModal').classList.add('hidden');
+    }
+
+    function renderGradeGuideModal() {
+      const aMin = Number(gradeConfig.thresholds.aMin);
+      const bMin = Number(gradeConfig.thresholds.bMin);
+      const maxS = getMaxPossibleScore();
+      const minS = getMinPossibleScore();
+
+      const ap = gradeConfig.autoPromote;
+      const apC1 = gradeConfig.criteria.find(c => c.key === ap.key1);
+      const apC2 = gradeConfig.criteria.find(c => c.key === ap.key2);
+      const promoText = (ap.enabled && apC1 && apC2)
+        ? `<strong>[${escapeHtml(apC1.title)}]</strong> 최고점 + <strong>[${escapeHtml(apC2.title)}]</strong> 최고점 동시 충족 시 총점과 무관하게 <strong>자동 A등급 승격</strong>`
+        : '특수 자동 승격 규칙이 비활성화되어 있습니다.';
+
+      document.getElementById('gradeGuideContent').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-xs font-extrabold">A등급</span>
+              <span class="text-sm font-extrabold text-rose-800">${aMin} ~ ${maxS}점</span>
+            </div>
+            <p class="text-xs font-bold text-rose-900">핵심 · 필수보유</p>
+            <p class="text-[11px] text-rose-700 leading-relaxed">${GRADE_META.A.guide}</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs font-extrabold">B등급</span>
+              <span class="text-sm font-extrabold text-amber-800">${bMin} ~ ${Math.max(bMin, aMin - 1)}점</span>
+            </div>
+            <p class="text-xs font-bold text-amber-900">중요 · 관리대상</p>
+            <p class="text-[11px] text-amber-700 leading-relaxed">${GRADE_META.B.guide}</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-300 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded bg-slate-600 text-white text-xs font-extrabold">C등급</span>
+              <span class="text-sm font-extrabold text-slate-800">${minS} ~ ${Math.max(minS, bMin - 1)}점</span>
+            </div>
+            <p class="text-xs font-bold text-slate-900">일반 · 수시구매</p>
+            <p class="text-[11px] text-slate-600 leading-relaxed">${GRADE_META.C.guide}</p>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
+          <span class="font-extrabold">⚡ 자동 승격 특수 규칙:</span> ${promoText}
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-800">현재 적용 중인 체크리스트 평가 항목 (총 ${gradeConfig.criteria.length}개 항목, 만점 ${maxS}점)</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-3 w-1/3">평가 항목</th>
+                  <th class="py-2 px-3">배점 및 세부 기준</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${gradeConfig.criteria.map(c => `
+                  <tr>
+                    <td class="py-2.5 px-3 align-top">
+                      <p class="font-bold text-slate-800">${escapeHtml(c.title)}</p>
+                      ${c.desc ? `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(c.desc)}</p>` : ''}
+                    </td>
+                    <td class="py-2.5 px-3 space-y-1">
+                      ${c.options.map(o => `
+                        <div class="flex items-center gap-2">
+                          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold shrink-0">${o.score}점</span>
+                          <span class="text-slate-700">${escapeHtml(o.label)}</span>
+                        </div>`).join('')}
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 16. 예비품 등급 체크리스트 & 기준 편집기
+    // =========================================================================
+    function openChecklistEditorModal() {
+      editorDraftConfig = JSON.parse(JSON.stringify(gradeConfig));
+      renderChecklistEditor();
+      document.getElementById('checklistEditorModal').classList.remove('hidden');
+    }
+
+    function closeChecklistEditorModal() {
+      document.getElementById('checklistEditorModal').classList.add('hidden');
+    }
+
+    function renderChecklistEditor() {
+      const cfg = editorDraftConfig;
+      const body = document.getElementById('checklistEditorBody');
+
+      const critOptionsHtml = cfg.criteria.map(c => `<option value="${c.key}">${escapeHtml(c.title)}</option>`).join('');
+
+      body.innerHTML = `
+        <!-- 점수 기준 및 특수 승격 규칙 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <h4 class="text-sm font-bold text-slate-800">1. 등급별 최소 점수 기준 및 자동 승격 규칙</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-rose-700 mb-1">A등급 최소 점수 (이상)</label>
+              <input type="number" min="2" value="${cfg.thresholds.aMin}" onchange="editorDraftConfig.thresholds.aMin=Math.max(2,parseInt(this.value,10)||12)" class="w-full px-3 py-2 text-sm font-bold border border-rose-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-amber-700 mb-1">B등급 최소 점수 (이상)</label>
+              <input type="number" min="1" value="${cfg.thresholds.bMin}" onchange="editorDraftConfig.thresholds.bMin=Math.max(1,parseInt(this.value,10)||8)" class="w-full px-3 py-2 text-sm font-bold border border-amber-300 rounded-lg bg-white" />
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-200 space-y-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input type="checkbox" ${cfg.autoPromote.enabled ? 'checked' : ''} onchange="editorDraftConfig.autoPromote.enabled=this.checked; renderChecklistEditor();" class="accent-blue-600 w-4 h-4" />
+              <span>특정 2개 항목이 모두 최고점일 때 A등급 자동 승격 적용</span>
+            </label>
+            ${cfg.autoPromote.enabled ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select onchange="editorDraftConfig.autoPromote.key1=this.value" class="px-2.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-white">
+                  ${cfg.criteria.map(c => `<option value="${c.key}" ${c.key === cfg.autoPromote.key1 ? 'selected' : ''}>항목 1: ${escapeHtml(c.title)}</option>`).join('')}
+                </select>
+                <select onchange="editorDraftConfig.autoPromote.key2=this.value" class="px-2.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-white">
+                  ${cfg.criteria.map(c => `<option value="${c.key}" ${c.key === cfg.autoPromote.key2 ? 'selected' : ''}>항목 2: ${escapeHtml(c.title)}</option>`).join('')}
+                </select>
+              </div>` : ''}
+          </div>
+        </div>
+
+        <!-- 평가 항목 리스트 -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-bold text-slate-800">2. 체크리스트 평가 항목 (${cfg.criteria.length}개)</h4>
+            <button type="button" onclick="addEditorCriterion()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">+ 항목 추가</button>
+          </div>
+          ${cfg.criteria.map((crit, idx) => `
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5 shadow-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-blue-600">항목 #${idx + 1}</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="moveEditorCriterion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-xs font-bold">↑</button>
+                  <button type="button" onclick="moveEditorCriterion(${idx}, 1)" ${idx === cfg.criteria.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-xs font-bold">↓</button>
+                  <button type="button" onclick="removeEditorCriterion(${idx})" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">삭제</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" value="${escapeHtml(crit.title)}" placeholder="항목명" onchange="editorDraftConfig.criteria[${idx}].title=this.value" class="px-2.5 py-1.5 text-xs sm:text-sm font-bold border border-slate-300 rounded-lg" />
+                <input type="text" value="${escapeHtml(crit.desc || '')}" placeholder="항목 설명 (선택)" onchange="editorDraftConfig.criteria[${idx}].desc=this.value" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div class="space-y-1.5 pt-1">
+                ${crit.options.map((opt, oIdx) => `
+                  <div class="flex items-center gap-2">
+                    <input type="number" min="0" value="${opt.score}" onchange="editorDraftConfig.criteria[${idx}].options[${oIdx}].score=parseInt(this.value,10)||0" class="w-16 px-2 py-1.5 text-xs font-bold text-center border border-slate-300 rounded-lg" title="배점" />
+                    <span class="text-xs text-slate-500 shrink-0">점</span>
+                    <input type="text" value="${escapeHtml(opt.label)}" placeholder="선택지 설명" onchange="editorDraftConfig.criteria[${idx}].options[${oIdx}].label=this.value" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  </div>`).join('')}
+              </div>
+            </div>`).join('')}
+        </div>
+      `;
+    }
+
+    function addEditorCriterion() {
+      const idx = editorDraftConfig.criteria.length + 1;
+      editorDraftConfig.criteria.push({
+        key: 'crit_' + Date.now(),
+        title: `${idx}. 신규 평가 항목`,
+        desc: '',
+        options: [
+          { score: 3, label: '높음 (3점 기준)' },
+          { score: 2, label: '보통 (2점 기준)' },
+          { score: 1, label: '낮음 (1점 기준)' }
+        ]
+      });
+      renderChecklistEditor();
+    }
+
+    function removeEditorCriterion(idx) {
+      if (editorDraftConfig.criteria.length <= 1) {
+        showToast('최소 1개 이상의 평가 항목이 필요합니다.', 'error');
+        return;
+      }
+      editorDraftConfig.criteria.splice(idx, 1);
+      renderChecklistEditor();
+    }
+
+    function moveEditorCriterion(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= editorDraftConfig.criteria.length) return;
+      const arr = editorDraftConfig.criteria;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      renderChecklistEditor();
+    }
+
+    function resetChecklistConfigToDefault() {
+      editorDraftConfig = JSON.parse(JSON.stringify(DEFAULT_GRADE_CONFIG));
+      renderChecklistEditor();
+      showToast('기본 체크리스트로 복원되었습니다. [기준 저장]을 눌러 반영하세요.', 'info');
+    }
+
+    function saveChecklistConfig() {
+      if (editorDraftConfig.thresholds.aMin <= editorDraftConfig.thresholds.bMin) {
+        showToast('A등급 최소 점수는 B등급 최소 점수보다 커야 합니다.', 'error');
+        return;
+      }
+      gradeConfig = JSON.parse(JSON.stringify(editorDraftConfig));
+
+      const recalc = document.getElementById('recalcItemsCheckbox').checked;
+      if (recalc) {
+        items.forEach(item => {
+          if (item.gradeChecks) {
+            const res = evaluateGrade(item.gradeChecks);
+            item.grade = res.grade;
+            item.gradeScore = res.score;
+            item.gradePromoted = res.promoted;
+          }
+        });
+      }
+
+      persistData();
+      closeChecklistEditorModal();
+      renderAll();
+      showToast(recalc ? '체크리스트 저장 및 전체 품목 등급 재계산 완료!' : '체크리스트 기준이 저장되었습니다.', 'success');
+    }
+
+    // =========================================================================
+    // 17. 유틸리티
     // =========================================================================
     function openConfirmModal(title, msg, onOk) {
       document.getElementById('confirmTitle').textContent = title;
