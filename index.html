@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>예비품 재고·알림 관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 스크롤바 숨김 유틸리티 (카테고리 칩 영역) */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 모바일 하단 안전 영역 대응 */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20 md:pb-10">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">예비품 재고·알림 관리</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Spare Parts Safety Stock &amp; In/Out Tracker</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 안전재고 미달 알림 배지 -->
+        <button id="headerAlertBtn" onclick="switchTab('alerts')" class="relative p-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition flex items-center gap-1.5 text-xs font-semibold" title="부족 품목 보기">
+          <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span id="headerAlertCount" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">0</span>
+        </button>
+
+        <!-- 신규 품목 추가 버튼 -->
+        <button onclick="openItemModal()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>품목등록</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 데스크톱 전용 상단 탭 네비게이션 -->
+    <nav class="hidden md:block bg-slate-800 border-t border-slate-700">
+      <div class="max-w-5xl mx-auto px-4 flex gap-1">
+        <button onclick="switchTab('inventory')" data-tab="inventory" class="desktop-tab px-5 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <span>재고현황</span>
+        </button>
+        <button onclick="switchTab('alerts')" data-tab="alerts" class="desktop-tab px-5 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <span>부족알림</span>
+          <span class="nav-alert-badge px-1.5 py-0.5 text-[11px] rounded-full bg-rose-600 text-white font-bold">0</span>
+        </button>
+        <button onclick="switchTab('history')" data-tab="history" class="desktop-tab px-5 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <span>입출고이력</span>
+        </button>
+        <button onclick="switchTab('settings')" data-tab="settings" class="desktop-tab px-5 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <span>설정</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-4 pt-4">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: 재고현황 (Dashboard & Inventory)                    -->
+    <!-- ========================================================= -->
+    <section id="tab-inventory" class="tab-section space-y-4">
+      <!-- 4개 KPI 요약 카드 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500">전체 품목</p>
+          <p id="kpiTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+        </div>
+        <div onclick="toggleLowOnly(true)" class="bg-rose-50 rounded-xl p-3.5 shadow-sm border border-rose-200 cursor-pointer hover:bg-rose-100/70 transition">
+          <p class="text-xs font-semibold text-rose-600">안전재고 미달</p>
+          <p id="kpiLow" class="text-2xl font-bold text-rose-700 mt-1">0</p>
+        </div>
+        <div onclick="toggleLowOnly(true)" class="bg-red-950/5 rounded-xl p-3.5 shadow-sm border border-red-200 cursor-pointer hover:bg-red-100/60 transition">
+          <p class="text-xs font-semibold text-red-800">품절 (0개)</p>
+          <p id="kpiOut" class="text-2xl font-bold text-red-900 mt-1">0</p>
+        </div>
+        <div onclick="switchTab('history')" class="bg-blue-50 rounded-xl p-3.5 shadow-sm border border-blue-200 cursor-pointer hover:bg-blue-100/70 transition">
+          <p class="text-xs font-semibold text-blue-700">오늘 입출고</p>
+          <p id="kpiToday" class="text-2xl font-bold text-blue-800 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- 검색 및 필터 바 -->
+      <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
+            <input id="searchInput" type="text" placeholder="품목명, 규격/모델, 품번, 보관위치 검색..." class="w-full pl-9 pr-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" oninput="renderInventory()" />
+          </div>
+          <button id="lowOnlyBtn" onclick="toggleLowOnly()" class="px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+            부족만 보기
+          </button>
+        </div>
+
+        <!-- 카테고리 필터 칩 -->
+        <div id="categoryChips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- JS로 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 예비품 카드 리스트 -->
+      <div id="inventoryList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- JS로 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: 부족알림 (Safety Stock Alerts & Purchase Request)   -->
+    <!-- ========================================================= -->
+    <section id="tab-alerts" class="tab-section hidden space-y-4">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>
+              안전재고 미달 및 발주 필요 품목
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">품절 및 재고 비율이 낮은 순으로 정렬됩니다. 권장 발주수량을 수정해 발주 요청할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <!-- 일괄 액션 버튼 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <button onclick="copyPurchaseList()" class="py-2.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>발주 리스트 복사</span>
+          </button>
+          <button onclick="sendBulkTeamsAlert()" class="py-2.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+            <span>Teams 부족알림 일괄 발송</span>
+          </button>
+          <button onclick="exportLowStockCSV()" class="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>발주서 CSV 다운로드</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 부족 품목 리스트 -->
+      <div id="alertList" class="space-y-2.5">
+        <!-- JS로 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: 입출고이력 (In/Out Transaction History)             -->
+    <!-- ========================================================= -->
+    <section id="tab-history" class="tab-section hidden space-y-4">
+      <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex gap-1.5">
+            <button onclick="setHistoryFilter('ALL')" data-hfilter="ALL" class="hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">전체</button>
+            <button onclick="setHistoryFilter('IN')" data-hfilter="IN" class="hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">입고</button>
+            <button onclick="setHistoryFilter('OUT')" data-hfilter="OUT" class="hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">출고</button>
+          </div>
+          <button onclick="exportHistoryCSV()" class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>이력 엑셀(CSV) 다운로드</span>
+          </button>
+        </div>
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+          </svg>
+          <input id="historySearchInput" type="text" placeholder="품목명, 적용 설비/라인, 담당자 검색..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" oninput="renderHistory()" />
+        </div>
+      </div>
+
+      <!-- 이력 목록 -->
+      <div id="historyList" class="space-y-2.5">
+        <!-- JS로 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: 설정 (Settings & Integrations)                      -->
+    <!-- ========================================================= -->
+    <section id="tab-settings" class="tab-section hidden space-y-4">
+      <!-- Teams Webhook 설정 -->
+      <div class="bg-white rounded-xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            Microsoft Teams 웹훅 (Power Automate) 연동
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">Teams 워크플로(웹후크 요청 수신) URL을 등록하면 안전재고 미달 시 즉시 알림을 보냅니다.</p>
+        </div>
+
+        <div class="space-y-2">
+          <label for="webhookUrlInput" class="block text-xs font-semibold text-slate-700">Webhook URL</label>
+          <input id="webhookUrlInput" type="url" placeholder="https://...environment.api.powerplatform.com:443/..." class="w-full px-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+        </div>
+
+        <div class="flex items-center justify-between py-2 px-3 bg-slate-50 rounded-lg border border-slate-200">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">출고 시 안전재고 미달 자동 알림 발송</p>
+            <p class="text-xs text-slate-500">출고 처리 후 현재고가 안전재고 이하가 되면 자동으로 Teams 알림을 보냅니다.</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer ml-3 shrink-0">
+            <input id="autoAlertToggle" type="checkbox" class="sr-only peer" onchange="saveSettings()" />
+            <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveSettings(true)" class="flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold transition">
+            설정 저장
+          </button>
+          <button onclick="testTeamsWebhook()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition">
+            테스트 알림 발송
+          </button>
+        </div>
+
+        <div id="webhookStatusBox" class="hidden text-xs p-3 rounded-lg border"></div>
+      </div>
+
+      <!-- 엑셀 및 데이터 백업/복원 -->
+      <div class="bg-white rounded-xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">엑셀(CSV) 내보내기 및 데이터 관리</h2>
+          <p class="text-xs text-slate-500 mt-0.5">데이터는 현재 기기 브라우저(localStorage)에 안전하게 저장됩니다. 주기적으로 백업하세요.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button onclick="exportInventoryCSV()" class="py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>현재고 엑셀(CSV) 다운로드</span>
+          </button>
+
+          <button onclick="backupDataJSON()" class="py-3 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            </svg>
+            <span>데이터 백업 (JSON 다운로드)</span>
+          </button>
+
+          <label class="py-3 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>데이터 복원 (JSON 불러오기)</span>
+            <input type="file" accept=".json" class="hidden" onchange="restoreDataJSON(event)" />
+          </label>
+
+          <button onclick="confirmResetSampleData()" class="py-3 px-4 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>샘플 데이터 초기화</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 모바일 하단 고정 네비게이션 바 -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-safe">
+    <div class="grid grid-cols-4 h-16">
+      <button onclick="switchTab('inventory')" data-tab="inventory" class="mobile-tab flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+        </svg>
+        <span>재고현황</span>
+      </button>
+      <button onclick="switchTab('alerts')" data-tab="alerts" class="mobile-tab relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <div class="relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span class="nav-alert-badge absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </div>
+        <span>부족알림</span>
+      </button>
+      <button onclick="switchTab('history')" data-tab="history" class="mobile-tab flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>입출고이력</span>
+      </button>
+      <button onclick="switchTab('settings')" data-tab="settings" class="mobile-tab flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>설정</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: 빠른 입출고 처리 모달                             -->
+  <!-- ========================================================= -->
+  <div id="txModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden animate-fade-in">
+      <div id="txModalHeader" class="px-5 py-4 flex items-center justify-between text-white">
+        <div>
+          <span id="txModalTypeBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-white/20 uppercase">입고</span>
+          <h3 id="txModalItemName" class="text-base font-bold mt-1">품목명</h3>
+          <p id="txModalItemSpec" class="text-xs opacity-90">규격/모델</p>
+        </div>
+        <button onclick="closeTxModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="txForm" onsubmit="submitTransaction(event)" class="p-5 space-y-4">
+        <input type="hidden" id="txItemId" />
+        <input type="hidden" id="txType" />
+
+        <!-- 현재고 / 안전재고 요약 -->
+        <div class="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
+          <div>
+            <p class="text-[11px] text-slate-500">현재고</p>
+            <p id="txCurrentStock" class="text-lg font-bold text-slate-800">0 EA</p>
+          </div>
+          <div class="border-l border-slate-200">
+            <p class="text-[11px] text-slate-500">안전재고 (ROP)</p>
+            <p id="txSafetyStock" class="text-lg font-bold text-slate-600">0 EA</p>
+          </div>
+        </div>
+
+        <!-- 수량 스텝퍼 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">처리 수량</label>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="adjustTxQty(-1)" class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 text-xl font-bold flex items-center justify-center transition">−</button>
+            <input id="txQtyInput" type="number" min="1" value="1" required class="flex-1 h-12 text-center text-xl font-bold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button type="button" onclick="adjustTxQty(1)" class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 text-xl font-bold flex items-center justify-center transition">+</button>
+          </div>
+        </div>
+
+        <!-- 담당자 및 적용 설비 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="txWorkerInput" class="block text-xs font-semibold text-slate-700 mb-1">담당자명 *</label>
+            <input id="txWorkerInput" type="text" required placeholder="예: 홍길동" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="txEquipInput" class="block text-xs font-semibold text-slate-700 mb-1">적용 설비/라인</label>
+            <input id="txEquipInput" type="text" placeholder="예: 조립 1호기" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <!-- 비고 -->
+        <div>
+          <label for="txNoteInput" class="block text-xs font-semibold text-slate-700 mb-1">비고 / 사유</label>
+          <input id="txNoteInput" type="text" placeholder="예: 센서 오감지 교체, 정기 발주 입고 등" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeTxModal()" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">취소</button>
+          <button id="txSubmitBtn" type="submit" class="flex-1 py-3 rounded-xl text-white text-sm font-bold shadow transition">처리 완료</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: 품목 등록 / 수정 모달                             -->
+  <!-- ========================================================= -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-xl">
+      <div class="sticky top-0 bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <h3 id="itemModalTitle" class="text-base font-bold">신규 예비품 등록</h3>
+        <button onclick="closeItemModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="itemForm" onsubmit="saveItem(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="itemIdInput" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">품번 *</label>
+            <input id="itemCodeInput" type="text" required placeholder="예: SP-008" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">카테고리 *</label>
+            <select id="itemCategoryInput" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="센서">센서</option>
+              <option value="공압/실린더">공압/실린더</option>
+              <option value="전장/릴레이">전장/릴레이</option>
+              <option value="기구/베어링">기구/베어링</option>
+              <option value="소모품">소모품</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">품목명 *</label>
+          <input id="itemNameInput" type="text" required placeholder="예: 오므론 광전센서" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">규격 / 모델명 *</label>
+          <input id="itemSpecInput" type="text" required placeholder="예: E3Z-D61" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">현재고 *</label>
+            <input id="itemCurrentInput" type="number" min="0" required value="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">안전재고 *</label>
+            <input id="itemSafetyInput" type="number" min="0" required value="3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">단위</label>
+            <select id="itemUnitInput" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="EA">EA</option>
+              <option value="SET">SET</option>
+              <option value="BOX">BOX</option>
+              <option value="M">M</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">보관위치</label>
+            <input id="itemLocationInput" type="text" placeholder="예: A-1-02" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">리드타임(일)</label>
+            <input id="itemLeadTimeInput" type="number" min="0" value="3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">공급업체</label>
+            <input id="itemSupplierInput" type="text" placeholder="예: 한국오므론" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <button id="deleteItemBtn" type="button" onclick="confirmDeleteItem()" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold transition">
+            삭제
+          </button>
+          <div class="flex gap-2 flex-1 justify-end">
+            <button type="button" onclick="closeItemModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow transition">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: 커스텀 확인 모달 (confirm() 대체)                 -->
+  <!-- ========================================================= -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
+      <div>
+        <h3 id="confirmTitle" class="text-base font-bold text-slate-800">확인</h3>
+        <p id="confirmMessage" class="text-sm text-slate-600 mt-1.5 whitespace-pre-line">진행하시겠습니까?</p>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">취소</button>
+        <button id="confirmOkBtn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 상수 및 초기 샘플 데이터
+    // =========================================================================
+    const STORAGE_KEYS = {
+      ITEMS: 'spareParts_items_v1',
+      LOGS: 'spareParts_logs_v1',
+      SETTINGS: 'spareParts_settings_v1'
+    };
+
+    const CATEGORIES = ['전체', '센서', '공압/실린더', '전장/릴레이', '기구/베어링', '소모품'];
+
+    const SAMPLE_ITEMS = [
+      { id: 'item_1', code: 'SP-001', name: '오므론 광전센서', spec: 'E3Z-D61', category: '센서', location: 'A-1-02', currentStock: 2, safetyStock: 5, unit: 'EA', leadTime: 3, supplier: '한국오므론' },
+      { id: 'item_2', code: 'SP-002', name: 'SMC 공압 실린더', spec: 'CDQ2B32-20D', category: '공압/실린더', location: 'B-2-01', currentStock: 6, safetyStock: 3, unit: 'EA', leadTime: 5, supplier: '한국SMC' },
+      { id: 'item_3', code: 'SP-003', name: '오므론 파워 릴레이', spec: 'MY2N-GS DC24V', category: '전장/릴레이', location: 'C-1-04', currentStock: 0, safetyStock: 10, unit: 'EA', leadTime: 2, supplier: '세광전기' },
+      { id: 'item_4', code: 'SP-004', name: '오토닉스 근접센서', spec: 'PR12-4DN', category: '센서', location: 'A-1-05', currentStock: 12, safetyStock: 5, unit: 'EA', leadTime: 2, supplier: '오토닉스대리점' },
+      { id: 'item_5', code: 'SP-005', name: 'PLC 백업 배터리', spec: 'Q6BAT', category: '전장/릴레이', location: 'C-3-01', currentStock: 3, safetyStock: 4, unit: 'EA', leadTime: 7, supplier: '미쓰비시전기' },
+      { id: 'item_6', code: 'SP-006', name: '카트리지 히터', spec: '220V 500W Ø12x100', category: '소모품', location: 'D-1-03', currentStock: 4, safetyStock: 4, unit: 'EA', leadTime: 4, supplier: '대성히터' },
+      { id: 'item_7', code: 'SP-007', name: '타이밍 벨트', spec: '200S5M-750', category: '기구/베어링', location: 'B-3-02', currentStock: 8, safetyStock: 3, unit: 'EA', leadTime: 3, supplier: '동일벨트' }
+    ];
+
+    function createSampleLogs() {
+      const now = new Date();
+      const t1 = new Date(now.getTime() - 1000 * 60 * 45).toISOString();
+      const t2 = new Date(now.getTime() - 1000 * 60 * 180).toISOString();
+      const t3 = new Date(now.getTime() - 1000 * 60 * 60 * 26).toISOString();
+      return [
+        { id: 'log_1', timestamp: t1, type: 'OUT', itemId: 'item_1', itemCode: 'SP-001', itemName: '오므론 광전센서', qty: 1, afterStock: 2, worker: '김보전', equipment: 'FEM 조립 1호기', note: '센서 오감지 긴급 교체' },
+        { id: 'log_2', timestamp: t2, type: 'IN', itemId: 'item_4', itemCode: 'SP-004', itemName: '오토닉스 근접센서', qty: 5, afterStock: 12, worker: '박자재', equipment: '중앙 예비품 창고', note: '정기 발주분 입고' },
+        { id: 'log_3', timestamp: t3, type: 'OUT', itemId: 'item_3', itemCode: 'SP-003', itemName: '오므론 파워 릴레이', qty: 2, afterStock: 0, worker: '이설비', equipment: '사출 3호기', note: '접점 불량 교체 (재고 소진)' }
+      ];
+    }
+
+    // =========================================================================
+    // 2. 앱 상태 변수
+    // =========================================================================
+    let items = [];
+    let logs = [];
+    let settings = { webhookUrl: '', autoAlert: true, lastWorker: '' };
+    let currentTab = 'inventory';
+    let selectedCategory = '전체';
+    let showLowOnly = false;
+    let historyFilter = 'ALL';
+    let orderQuantities = {}; // 부족알림 탭에서 사용자가 수정한 발주수량 저장
+    let confirmCallback = null;
+
+    // =========================================================================
+    // 3. 초기화 및 저장소 로드/저장
+    // =========================================================================
+    function initApp() {
+      loadData();
+      renderCategoryChips();
+      applySettingsToUI();
+      switchTab('inventory');
+    }
+
+    function loadData() {
+      try {
+        const savedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+        const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+        const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+
+        if (savedItems) {
+          items = JSON.parse(savedItems);
+        } else {
+          items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+          localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+        }
+
+        if (savedLogs) {
+          logs = JSON.parse(savedLogs);
+        } else {
+          logs = createSampleLogs();
+          localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+        }
+
+        if (savedSettings) {
+          settings = { ...settings, ...JSON.parse(savedSettings) };
+        }
+      } catch (e) {
+        console.error('데이터 로드 오류:', e);
+        items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+        logs = createSampleLogs();
+      }
+    }
+
+    function persistData() {
+      localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+      localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    }
+
+    // =========================================================================
+    // 4. 탭 전환 및 공통 UI 업데이트
+    // =========================================================================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tabName);
+      if (target) target.classList.remove('hidden');
+
+      // 데스크톱 탭 스타일
+      document.querySelectorAll('.desktop-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('border-blue-500', 'text-white');
+          btn.classList.remove('border-transparent', 'text-slate-400', 'hover:text-slate-200');
+        } else {
+          btn.classList.remove('border-blue-500', 'text-white');
+          btn.classList.add('border-transparent', 'text-slate-400', 'hover:text-slate-200');
+        }
+      });
+
+      // 모바일 하단 탭 스타일
+      document.querySelectorAll('.mobile-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('text-blue-600');
+          btn.classList.remove('text-slate-400');
+        } else {
+          btn.classList.remove('text-blue-600');
+          btn.classList.add('text-slate-400');
+        }
+      });
+
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      updateKPIsAndBadges();
+      if (currentTab === 'inventory') renderInventory();
+      if (currentTab === 'alerts') renderAlerts();
+      if (currentTab === 'history') renderHistory();
+    }
+
+    function getLowStockItems() {
+      return items
+        .filter(item => item.currentStock <= item.safetyStock)
+        .sort((a, b) => {
+          if (a.currentStock === 0 && b.currentStock !== 0) return -1;
+          if (a.currentStock !== 0 && b.currentStock === 0) return 1;
+          const ratioA = a.safetyStock > 0 ? a.currentStock / a.safetyStock : 1;
+          const ratioB = b.safetyStock > 0 ? b.currentStock / b.safetyStock : 1;
+          return ratioA - ratioB;
+        });
+    }
+
+    function updateKPIsAndBadges() {
+      const lowItems = getLowStockItems();
+      const outItems = items.filter(i => i.currentStock === 0);
+      const todayStr = new Date().toLocaleDateString('ko-KR');
+      const todayLogs = logs.filter(l => new Date(l.timestamp).toLocaleDateString('ko-KR') === todayStr);
+
+      document.getElementById('kpiTotal').textContent = items.length;
+      document.getElementById('kpiLow').textContent = lowItems.length;
+      document.getElementById('kpiOut').textContent = outItems.length;
+      document.getElementById('kpiToday').textContent = todayLogs.length;
+
+      document.getElementById('headerAlertCount').textContent = lowItems.length;
+      document.querySelectorAll('.nav-alert-badge').forEach(el => {
+        el.textContent = lowItems.length;
+        el.classList.toggle('hidden', lowItems.length === 0);
+      });
+    }
+
+    // =========================================================================
+    // 5. TAB 1: 재고현황 렌더링 및 필터
+    // =========================================================================
+    function renderCategoryChips() {
+      const container = document.getElementById('categoryChips');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const active = cat === selectedCategory;
+        const cls = active
+          ? 'bg-slate-800 text-white border-slate-800'
+          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+        return `<button onclick="selectCategory('${cat}')" class="px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition ${cls}">${cat}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryChips();
+      renderInventory();
+    }
+
+    function toggleLowOnly(forceTrue = null) {
+      showLowOnly = forceTrue !== null ? forceTrue : !showLowOnly;
+      const btn = document.getElementById('lowOnlyBtn');
+      if (showLowOnly) {
+        btn.className = 'px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-rose-600 border-rose-600 text-white';
+      } else {
+        btn.className = 'px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border-slate-200 text-slate-600 hover:bg-slate-50';
+      }
+      renderInventory();
+    }
+
+    function renderInventory() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = items.filter(item => {
+        if (selectedCategory !== '전체' && item.category !== selectedCategory) return false;
+        if (showLowOnly && item.currentStock > item.safetyStock) return false;
+        if (q) {
+          const hay = `${item.name} ${item.spec} ${item.code} ${item.location} ${item.supplier}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('inventoryList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full bg-white rounded-xl p-10 text-center border border-slate-200 text-slate-400">
+            <p class="text-sm font-semibold">조건에 맞는 예비품이 없습니다.</p>
+            <p class="text-xs mt-1">검색어나 필터를 초기화하거나 새 품목을 등록해 보세요.</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const isOut = item.currentStock === 0;
+        const isLow = item.currentStock > 0 && item.currentStock <= item.safetyStock;
+
+        let badgeHtml = '';
+        let barColor = 'bg-emerald-500';
+        let cardBorder = 'border-slate-200';
+
+        if (isOut) {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-red-900 text-white">품절</span>';
+          barColor = 'bg-red-800';
+          cardBorder = 'border-red-300 ring-1 ring-red-100';
+        } else if (isLow) {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">발주필요</span>';
+          barColor = 'bg-rose-500';
+          cardBorder = 'border-rose-200';
+        } else {
+          badgeHtml = '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700">정상</span>';
+        }
+
+        const maxRef = Math.max(item.safetyStock * 2, item.currentStock, 1);
+        const pct = Math.min(100, Math.round((item.currentStock / maxRef) * 100));
+        const ropPct = Math.min(100, Math.round((item.safetyStock / maxRef) * 100));
+
+        return `
+          <div class="bg-white rounded-xl p-4 shadow-sm border ${cardBorder} flex flex-col justify-between gap-3">
+            <div>
+              <!-- 상단 헤더 -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${badgeHtml}
+                    <span class="text-[11px] font-mono text-slate-400">${escapeHtml(item.code)}</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${escapeHtml(item.category)}</span>
+                  </div>
+                  <h3 class="text-base font-bold text-slate-800 mt-1 truncate">${escapeHtml(item.name)}</h3>
+                  <p class="text-xs text-slate-500 truncate">${escapeHtml(item.spec)}</p>
+                </div>
+                <button onclick="openItemModal('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0" title="품목 수정">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- 위치 및 공급업체 정보 -->
+              <div class="flex flex-wrap items-center gap-1.5 mt-2.5 text-[11px] text-slate-600">
+                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">보관: ${escapeHtml(item.location || '-')}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(item.supplier || '업체미지정')}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">리드타임 ${item.leadTime || 0}일</span>
+              </div>
+
+              <!-- 재고 현황 바 -->
+              <div class="mt-3">
+                <div class="flex items-end justify-between text-xs mb-1">
+                  <span class="text-slate-500">현재고 <strong class="text-base font-bold ${isOut || isLow ? 'text-rose-600' : 'text-slate-800'} ml-1">${item.currentStock}</strong> <span class="text-[11px]">${escapeHtml(item.unit)}</span></span>
+                  <span class="text-slate-500">안전재고(ROP) <strong class="font-semibold text-slate-700">${item.safetyStock}</strong> ${escapeHtml(item.unit)}</span>
+                </div>
+                <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                  <div class="absolute top-0 bottom-0 w-0.5 bg-slate-800/60" style="left: ${ropPct}%" title="안전재고 기준선"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 빠른 입출고 버튼 -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="openTxModal('${item.id}', 'IN')" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-sm font-bold flex items-center justify-center gap-1 shadow-xs transition">
+                <span>+ 입고</span>
+              </button>
+              <button onclick="openTxModal('${item.id}', 'OUT')" class="py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white text-sm font-bold flex items-center justify-center gap-1 shadow-xs transition">
+                <span>− 출고</span>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. 빠른 입출고 처리 모달 및 안전재고 자동 알림
+    // =========================================================================
+    function openTxModal(itemId, type) {
+      const item = items.find(i => i.id === itemId);
+      if (!item) return;
+
+      document.getElementById('txItemId').value = itemId;
+      document.getElementById('txType').value = type;
+      document.getElementById('txModalItemName').textContent = item.name;
+      document.getElementById('txModalItemSpec').textContent = `${item.code} · ${item.spec} (${item.location || '-'})`;
+      document.getElementById('txCurrentStock').textContent = `${item.currentStock} ${item.unit}`;
+      document.getElementById('txSafetyStock').textContent = `${item.safetyStock} ${item.unit}`;
+      document.getElementById('txQtyInput').value = 1;
+      document.getElementById('txWorkerInput').value = settings.lastWorker || '';
+      document.getElementById('txEquipInput').value = '';
+      document.getElementById('txNoteInput').value = '';
+
+      const header = document.getElementById('txModalHeader');
+      const badge = document.getElementById('txModalTypeBadge');
+      const submitBtn = document.getElementById('txSubmitBtn');
+
+      if (type === 'IN') {
+        header.className = 'px-5 py-4 flex items-center justify-between text-white bg-blue-600';
+        badge.textContent = '입고 처리';
+        submitBtn.className = 'flex-1 py-3 rounded-xl text-white text-sm font-bold shadow transition bg-blue-600 hover:bg-blue-500';
+        submitBtn.textContent = '+ 입고 완료';
+      } else {
+        header.className = 'px-5 py-4 flex items-center justify-between text-white bg-orange-600';
+        badge.textContent = '출고 처리';
+        submitBtn.className = 'flex-1 py-3 rounded-xl text-white text-sm font-bold shadow transition bg-orange-600 hover:bg-orange-500';
+        submitBtn.textContent = '− 출고 완료';
+      }
+
+      document.getElementById('txModal').classList.remove('hidden');
+    }
+
+    function closeTxModal() {
+      document.getElementById('txModal').classList.add('hidden');
+    }
+
+    function adjustTxQty(delta) {
+      const input = document.getElementById('txQtyInput');
+      const val = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
+      input.value = val;
+    }
+
+    async function submitTransaction(e) {
+      e.preventDefault();
+      const itemId = document.getElementById('txItemId').value;
+      const type = document.getElementById('txType').value;
+      const qty = parseInt(document.getElementById('txQtyInput').value, 10);
+      const worker = document.getElementById('txWorkerInput').value.trim();
+      const equipment = document.getElementById('txEquipInput').value.trim();
+      const note = document.getElementById('txNoteInput').value.trim();
+
+      const item = items.find(i => i.id === itemId);
+      if (!item || !qty || qty < 1) return;
+
+      if (type === 'OUT' && qty > item.currentStock) {
+        showToast(`출고 수량(${qty})이 현재고(${item.currentStock})보다 많습니다.`, 'error');
+        return;
+      }
+
+      // 재고 반영
+      item.currentStock = type === 'IN' ? item.currentStock + qty : item.currentStock - qty;
+      settings.lastWorker = worker;
+
+      // 이력 기록
+      const newLog = {
+        id: 'log_' + Date.now(),
+        timestamp: new Date().toISOString(),
+        type,
+        itemId: item.id,
+        itemCode: item.code,
+        itemName: item.name,
+        qty,
+        afterStock: item.currentStock,
+        worker,
+        equipment: equipment || '-',
+        note: note || '-'
+      };
+      logs.unshift(newLog);
+      persistData();
+      closeTxModal();
+      renderAll();
+
+      showToast(`${item.name} ${type === 'IN' ? '+' : '-'}${qty}${item.unit} 처리 완료 (잔여: ${item.currentStock}${item.unit})`, 'success');
+
+      // 출고 시 안전재고 미달 자동 체크 및 Teams 알림
+      if (type === 'OUT' && item.currentStock <= item.safetyStock) {
+        const statusText = item.currentStock === 0 ? '품절(0개)' : '안전재고 미달';
+        showToast(`[경고] ${item.name} ${statusText}! (현재고 ${item.currentStock} / 안전재고 ${item.safetyStock})`, 'warning');
+
+        if (settings.autoAlert && settings.webhookUrl) {
+          await sendSingleItemTeamsAlert(item, worker, equipment);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. TAB 2: 부족알림 및 발주 요청
+    // =========================================================================
+    function renderAlerts() {
+      const lowItems = getLowStockItems();
+      const container = document.getElementById('alertList');
+
+      if (lowItems.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-xl p-10 text-center border border-slate-200">
+            <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <p class="text-sm font-bold text-slate-800">안전재고 미달 품목이 없습니다.</p>
+            <p class="text-xs text-slate-500 mt-1">모든 예비품이 적정 재고 수준을 유지하고 있습니다.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = lowItems.map(item => {
+        const isOut = item.currentStock === 0;
+        const recQty = orderQuantities[item.id] !== undefined
+          ? orderQuantities[item.id]
+          : Math.max(1, item.safetyStock * 2 - item.currentStock);
+
+        return `
+          <div class="bg-white rounded-xl p-4 shadow-sm border ${isOut ? 'border-red-300 bg-red-50/30' : 'border-rose-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${isOut
+                  ? '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-900 text-white">긴급 품절</span>'
+                  : '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-700">발주 필요</span>'}
+                <span class="text-xs font-mono text-slate-400">${escapeHtml(item.code)}</span>
+                <span class="text-xs text-slate-500">· ${escapeHtml(item.supplier || '업체미지정')} (리드타임 ${item.leadTime || 0}일)</span>
+              </div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-800">${escapeHtml(item.name)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(item.spec)})</span></h3>
+              <p class="text-xs text-slate-600">
+                현재고 <strong class="text-rose-600">${item.currentStock}</strong> / 안전재고 <strong>${item.safetyStock}</strong> ${escapeHtml(item.unit)} · 보관: ${escapeHtml(item.location || '-')}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 sm:shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+              <label class="text-xs font-semibold text-slate-600 whitespace-nowrap">발주수량:</label>
+              <input type="number" min="1" value="${recQty}" onchange="updateOrderQty('${item.id}', this.value)" class="w-20 px-2.5 py-1.5 text-sm font-bold text-center border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <span class="text-xs text-slate-500">${escapeHtml(item.unit)}</span>
+              <button onclick="openTxModal('${item.id}', 'IN')" class="ml-auto sm:ml-2 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">
+                + 입고
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function updateOrderQty(itemId, val) {
+      const num = Math.max(1, parseInt(val, 10) || 1);
+      orderQuantities[itemId] = num;
+    }
+
+    function getOrderQty(item) {
+      return orderQuantities[item.id] !== undefined
+        ? orderQuantities[item.id]
+        : Math.max(1, item.safetyStock * 2 - item.currentStock);
+    }
+
+    function copyPurchaseList() {
+      const lowItems = getLowStockItems();
+      if (lowItems.length === 0) {
+        showToast('복사할 부족 품목이 없습니다.', 'info');
+        return;
+      }
+
+      const today = new Date().toLocaleDateString('ko-KR');
+      let text = `[예비품 발주 요청서 - ${today}]\n`;
+      text += `총 ${lowItems.length}건 안전재고 미달\n`;
+      text += `----------------------------------------\n`;
+      lowItems.forEach((item, idx) => {
+        const status = item.currentStock === 0 ? '[품절]' : '[부족]';
+        const qty = getOrderQty(item);
+        text += `${idx + 1}. ${status} ${item.name} (${item.spec})\n`;
+        text += `   - 품번: ${item.code} | 현재고: ${item.currentStock}${item.unit} (안전: ${item.safetyStock}${item.unit})\n`;
+        text += `   - 발주요청: ${qty}${item.unit} | 업체: ${item.supplier || '-'} (L/T ${item.leadTime || 0}일)\n`;
+      });
+
+      copyTextToClipboard(text);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('발주 요청 리스트가 클립보드에 복사되었습니다.', 'success');
+      } catch (err) {
+        showToast('클립보드 복사에 실패했습니다.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // 8. TAB 3: 입출고이력 렌더링 및 삭제
+    // =========================================================================
+    function setHistoryFilter(type) {
+      historyFilter = type;
+      document.querySelectorAll('.hfilter-btn').forEach(btn => {
+        if (btn.dataset.hfilter === type) {
+          btn.className = 'hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-800 text-white';
+        } else {
+          btn.className = 'hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      // 필터 버튼 초기 스타일 보장
+      document.querySelectorAll('.hfilter-btn').forEach(btn => {
+        if (btn.dataset.hfilter === historyFilter) {
+          btn.className = 'hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-800 text-white';
+        } else {
+          btn.className = 'hfilter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+
+      const q = (document.getElementById('historySearchInput').value || '').trim().toLowerCase();
+      const filtered = logs.filter(log => {
+        if (historyFilter !== 'ALL' && log.type !== historyFilter) return false;
+        if (q) {
+          const hay = `${log.itemName} ${log.itemCode} ${log.equipment} ${log.worker} ${log.note}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('historyList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-xl p-10 text-center border border-slate-200 text-slate-400">
+            <p class="text-sm font-semibold">입출고 이력이 없습니다.</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(log => {
+        const isIn = log.type === 'IN';
+        const dt = formatDateTime(log.timestamp);
+        return `
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex items-start justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold ${isIn ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'}">
+                  ${isIn ? '입고' : '출고'}
+                </span>
+                <span class="text-xs text-slate-400">${dt}</span>
+                <span class="text-xs font-semibold text-slate-700">담당: ${escapeHtml(log.worker)}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-800 truncate">
+                ${escapeHtml(log.itemName)}
+                <span class="ml-1.5 font-extrabold ${isIn ? 'text-blue-600' : 'text-orange-600'}">${isIn ? '+' : '-'}${log.qty}</span>
+                <span class="text-xs font-normal text-slate-500 ml-1">(처리 후 잔여: ${log.afterStock})</span>
+              </p>
+              <p class="text-xs text-slate-500">
+                설비/라인: <span class="text-slate-700 font-medium">${escapeHtml(log.equipment)}</span> · 사유: ${escapeHtml(log.note)}
+              </p>
+            </div>
+            <button onclick="confirmDeleteLog('${log.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="이력 삭제">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function confirmDeleteLog(logId) {
+      const log = logs.find(l => l.id === logId);
+      if (!log) return;
+      openConfirmModal(
+        '입출고 이력 삭제',
+        `[${log.itemName} ${log.type === 'IN' ? '+' : '-'}${log.qty}] 이력을 삭제하시겠습니까?\n(현재고 수량은 자동 복원되지 않으므로 필요 시 직접 수정해 주세요.)`,
+        () => {
+          logs = logs.filter(l => l.id !== logId);
+          persistData();
+          renderAll();
+          showToast('이력이 삭제되었습니다.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. 품목 등록 / 수정 / 삭제 모달
+    // =========================================================================
+    function openItemModal(itemId = null) {
+      const form = document.getElementById('itemForm');
+      form.reset();
+      const delBtn = document.getElementById('deleteItemBtn');
+
+      if (itemId) {
+        const item = items.find(i => i.id === itemId);
+        if (!item) return;
+        document.getElementById('itemModalTitle').textContent = '예비품 정보 수정';
+        document.getElementById('itemIdInput').value = item.id;
+        document.getElementById('itemCodeInput').value = item.code;
+        document.getElementById('itemCategoryInput').value = item.category;
+        document.getElementById('itemNameInput').value = item.name;
+        document.getElementById('itemSpecInput').value = item.spec;
+        document.getElementById('itemCurrentInput').value = item.currentStock;
+        document.getElementById('itemSafetyInput').value = item.safetyStock;
+        document.getElementById('itemUnitInput').value = item.unit;
+        document.getElementById('itemLocationInput').value = item.location;
+        document.getElementById('itemLeadTimeInput').value = item.leadTime;
+        document.getElementById('itemSupplierInput').value = item.supplier;
+        delBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('itemModalTitle').textContent = '신규 예비품 등록';
+        document.getElementById('itemIdInput').value = '';
+        document.getElementById('itemCodeInput').value = `SP-${String(items.length + 1).padStart(3, '0')}`;
+        delBtn.classList.add('hidden');
+      }
+
+      document.getElementById('itemModal').classList.remove('hidden');
+    }
+
+    function closeItemModal() {
+      document.getElementById('itemModal').classList.add('hidden');
+    }
+
+    function saveItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('itemIdInput').value;
+      const itemData = {
+        code: document.getElementById('itemCodeInput').value.trim(),
+        category: document.getElementById('itemCategoryInput').value,
+        name: document.getElementById('itemNameInput').value.trim(),
+        spec: document.getElementById('itemSpecInput').value.trim(),
+        currentStock: Math.max(0, parseInt(document.getElementById('itemCurrentInput').value, 10) || 0),
+        safetyStock: Math.max(0, parseInt(document.getElementById('itemSafetyInput').value, 10) || 0),
+        unit: document.getElementById('itemUnitInput').value,
+        location: document.getElementById('itemLocationInput').value.trim(),
+        leadTime: Math.max(0, parseInt(document.getElementById('itemLeadTimeInput').value, 10) || 0),
+        supplier: document.getElementById('itemSupplierInput').value.trim()
+      };
+
+      if (id) {
+        const idx = items.findIndex(i => i.id === id);
+        if (idx !== -1) items[idx] = { ...items[idx], ...itemData };
+        showToast('예비품 정보가 수정되었습니다.', 'success');
+      } else {
+        items.unshift({ id: 'item_' + Date.now(), ...itemData });
+        showToast('신규 예비품이 등록되었습니다.', 'success');
+      }
+
+      persistData();
+      closeItemModal();
+      renderAll();
+    }
+
+    function confirmDeleteItem() {
+      const id = document.getElementById('itemIdInput').value;
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+
+      openConfirmModal(
+        '예비품 삭제',
+        `[${item.name} (${item.spec})] 품목을 목록에서 삭제하시겠습니까?`,
+        () => {
+          items = items.filter(i => i.id !== id);
+          persistData();
+          closeItemModal();
+          renderAll();
+          showToast('품목이 삭제되었습니다.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 10. TAB 4: 설정, Teams Webhook 연동, CSV/JSON 내보내기
+    // =========================================================================
+    function applySettingsToUI() {
+      document.getElementById('webhookUrlInput').value = settings.webhookUrl || '';
+      document.getElementById('autoAlertToggle').checked = !!settings.autoAlert;
+    }
+
+    function saveSettings(showMsg = false) {
+      settings.webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      settings.autoAlert = document.getElementById('autoAlertToggle').checked;
+      persistData();
+      if (showMsg) showToast('설정이 저장되었습니다.', 'success');
+    }
+
+    async function postToTeamsWebhook(cardBodyBlocks) {
+      const url = settings.webhookUrl;
+      if (!url) {
+        return { ok: false, message: '설정 탭에서 Teams Webhook URL을 먼저 등록해 주세요.' };
+      }
+
+      const payload = {
+        type: 'message',
+        attachments: [
+          {
+            contentType: 'application/vnd.microsoft.card.adaptive',
+            content: {
+              type: 'AdaptiveCard',
+              version: '1.4',
+              body: cardBodyBlocks
+            }
+          }
+        ]
+      };
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok || res.status === 202) {
+          return { ok: true, message: 'Teams 알림이 정상적으로 발송되었습니다.' };
+        }
+        return { ok: false, message: `발송 실패 (HTTP ${res.status}): URL 또는 워크플로 상태를 확인하세요.` };
+      } catch (err) {
+        return {
+          ok: false,
+          message: '네트워크 또는 브라우저 CORS 정책으로 응답을 확인할 수 없습니다. (Teams 채널에 메시지가 도착했는지 확인하거나 사내 방화벽 설정을 점검해 주세요.)'
+        };
+      }
+    }
+
+    async function testTeamsWebhook() {
+      saveSettings(false);
+      const statusBox = document.getElementById('webhookStatusBox');
+      statusBox.className = 'text-xs p-3 rounded-lg border bg-slate-50 border-slate-200 text-slate-600';
+      statusBox.textContent = 'Teams로 테스트 알림을 발송하는 중...';
+      statusBox.classList.remove('hidden');
+
+      const result = await postToTeamsWebhook([
+        { type: 'TextBlock', text: '예비품 안전재고 알림기 테스트 성공', weight: 'Bolder', size: 'Medium', color: 'Good' },
+        { type: 'TextBlock', text: `발송 시각: ${formatDateTime(new Date().toISOString())}`, wrap: true, size: 'Small' }
+      ]);
+
+      statusBox.className = result.ok
+        ? 'text-xs p-3 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800'
+        : 'text-xs p-3 rounded-lg border bg-amber-50 border-amber-200 text-amber-800';
+      statusBox.textContent = result.message;
+      showToast(result.ok ? '테스트 알림 발송 성공!' : '발송 결과 확인 필요', result.ok ? 'success' : 'warning');
+    }
+
+    async function sendSingleItemTeamsAlert(item, worker, equipment) {
+      const statusLabel = item.currentStock === 0 ? '긴급 품절 (0개)' : '안전재고 미달';
+      const recQty = getOrderQty(item);
+      await postToTeamsWebhook([
+        { type: 'TextBlock', text: `[예비품 ${statusLabel} 알림]`, weight: 'Bolder', size: 'Medium', color: 'Attention' },
+        { type: 'TextBlock', text: `**${item.name}** (${item.spec})`, wrap: true },
+        {
+          type: 'FactSet',
+          facts: [
+            { title: '품번 / 위치', value: `${item.code} / ${item.location || '-'}` },
+            { title: '현재고 / 안전재고', value: `${item.currentStock} ${item.unit} / ${item.safetyStock} ${item.unit}` },
+            { title: '권장 발주량', value: `${recQty} ${item.unit} (${item.supplier || '-'}, L/T ${item.leadTime || 0}일)` },
+            { title: '출고 담당 / 설비', value: `${worker} / ${equipment || '-'}` }
+          ]
+        }
+      ]);
+    }
+
+    async function sendBulkTeamsAlert() {
+      const lowItems = getLowStockItems();
+      if (lowItems.length === 0) {
+        showToast('발송할 부족 품목이 없습니다.', 'info');
+        return;
+      }
+      if (!settings.webhookUrl) {
+        showToast('설정 탭에서 Teams Webhook URL을 먼저 등록해 주세요.', 'error');
+        switchTab('settings');
+        return;
+      }
+
+      const facts = lowItems.slice(0, 12).map(item => ({
+        title: `${item.currentStock === 0 ? '[품절]' : '[부족]'} ${item.name}`,
+        value: `현재 ${item.currentStock} / 안전 ${item.safetyStock}${item.unit} (발주권장 ${getOrderQty(item)}${item.unit})`
+      }));
+
+      const result = await postToTeamsWebhook([
+        { type: 'TextBlock', text: `예비품 안전재고 미달 일괄 알림 (총 ${lowItems.length}건)`, weight: 'Bolder', size: 'Medium', color: 'Attention' },
+        { type: 'TextBlock', text: `기준 시각: ${formatDateTime(new Date().toISOString())}`, size: 'Small', isSubtle: true },
+        { type: 'FactSet', facts }
+      ]);
+
+      showToast(result.message, result.ok ? 'success' : 'warning');
+    }
+
+    // CSV 다운로드 유틸리티 (UTF-8 BOM 포함)
+    function downloadCSV(filename, headers, rows) {
+      const escapeCSV = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const csvContent = '\uFEFF' + [
+        headers.map(escapeCSV).join(','),
+        ...rows.map(row => row.map(escapeCSV).join(','))
+      ].join('\r\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${filename} 파일이 다운로드되었습니다.`, 'success');
+    }
+
+    function exportInventoryCSV() {
+      const headers = ['품번', '카테고리', '품목명', '규격/모델', '보관위치', '현재고', '안전재고', '단위', '상태', '공급업체', '리드타임(일)'];
+      const rows = items.map(i => [
+        i.code, i.category, i.name, i.spec, i.location, i.currentStock, i.safetyStock, i.unit,
+        i.currentStock === 0 ? '품절' : (i.currentStock <= i.safetyStock ? '발주필요' : '정상'),
+        i.supplier, i.leadTime
+      ]);
+      downloadCSV(`예비품_현재고_${getTodayFileDate()}.csv`, headers, rows);
+    }
+
+    function exportLowStockCSV() {
+      const lowItems = getLowStockItems();
+      if (lowItems.length === 0) {
+        showToast('다운로드할 부족 품목이 없습니다.', 'info');
+        return;
+      }
+      const headers = ['상태', '품번', '품목명', '규격/모델', '현재고', '안전재고', '권장발주수량', '단위', '공급업체', '리드타임(일)', '보관위치'];
+      const rows = lowItems.map(i => [
+        i.currentStock === 0 ? '품절' : '발주필요',
+        i.code, i.name, i.spec, i.currentStock, i.safetyStock, getOrderQty(i), i.unit, i.supplier, i.leadTime, i.location
+      ]);
+      downloadCSV(`예비품_발주서_${getTodayFileDate()}.csv`, headers, rows);
+    }
+
+    function exportHistoryCSV() {
+      if (logs.length === 0) {
+        showToast('다운로드할 입출고 이력이 없습니다.', 'info');
+        return;
+      }
+      const headers = ['일시', '구분', '품번', '품목명', '수량', '처리후잔여', '적용설비/라인', '담당자', '비고/사유'];
+      const rows = logs.map(l => [
+        formatDateTime(l.timestamp), l.type === 'IN' ? '입고' : '출고',
+        l.itemCode, l.itemName, l.qty, l.afterStock, l.equipment, l.worker, l.note
+      ]);
+      downloadCSV(`예비품_입출고이력_${getTodayFileDate()}.csv`, headers, rows);
+    }
+
+    function backupDataJSON() {
+      const payload = { version: 1, exportedAt: new Date().toISOString(), items, logs, settings };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `예비품_백업_${getTodayFileDate()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일이 다운로드되었습니다.', 'success');
+    }
+
+    function restoreDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data.items)) throw new Error('유효한 백업 파일이 아닙니다.');
+          items = data.items;
+          logs = Array.isArray(data.logs) ? data.logs : [];
+          if (data.settings) settings = { ...settings, ...data.settings };
+          persistData();
+          applySettingsToUI();
+          renderAll();
+          showToast('백업 데이터가 성공적으로 복원되었습니다.', 'success');
+        } catch (err) {
+          showToast('복원 실패: 올바른 JSON 백업 파일인지 확인해 주세요.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetSampleData() {
+      openConfirmModal(
+        '샘플 데이터 초기화',
+        '현재 저장된 모든 예비품과 입출고 이력이 초기 샘플 데이터로 덮어씌워집니다. 계속하시겠습니까?',
+        () => {
+          items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+          logs = createSampleLogs();
+          orderQuantities = {};
+          persistData();
+          renderAll();
+          showToast('샘플 데이터로 초기화되었습니다.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 11. 유틸리티 (커스텀 확인 모달, 토스트, 날짜 포맷)
+    // =========================================================================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmOkBtn').onclick = () => {
+        closeConfirmModal();
+        if (confirmCallback) confirmCallback();
+      };
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function formatDateTime(isoStr) {
+      const d = new Date(isoStr);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+    }
+
+    function getTodayFileDate() {
+      const d = new Date();
+      return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
